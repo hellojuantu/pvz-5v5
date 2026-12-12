@@ -64,14 +64,12 @@ function saveData() {
   });
   persistedData.sessions = sessObj;
   persistedData.roomStates = roomStates;
-  // Keep leaderboard intact (it's already in persistedData)
   fs.writeFileSync(DATA_FILE, JSON.stringify(persistedData, null, 2));
 }
 
 setInterval(saveData, 5000);
 
 setInterval(() => {
-  // Cleanup empty rooms
   rooms.forEach((room, id) => {
     const realPlayers = [...room.plantPlayers, ...room.zombiePlayers].filter((p) => !p.isBot && p.socket?.connected);
     if (realPlayers.length === 0 && room.state !== 'playing' && room.state !== 'paused') {
@@ -82,7 +80,6 @@ setInterval(() => {
     }
   });
 
-  // Cleanup orphan roomStates (no sessions reference them)
   Object.keys(persistedData.roomStates || {}).forEach((roomId) => {
     const hasSession = [...sessions.values()].some((s) => s.roomId === roomId);
     const hasActiveRoom = rooms.has(roomId);
@@ -138,24 +135,23 @@ class GameRoom {
       .fill()
       .map(() => Array(GRID_ROWS).fill(null));
     this.plants = [];
-    this.activeLawnmowers = []; // Array of {row, x}
+    this.activeLawnmowers = [];
     this.zombies = [];
     this.projectiles = [];
-    this.lawnmowers = [true, true, true, true, true]; // One per row, true = available
+    this.lawnmowers = [true, true, true, true, true];
 
     this.sunCount = 500;
     this.brainCount = 500;
     this.waveNumber = 0;
 
-    // Cooldown tracking for cards
-    this.plantCooldowns = {}; // { type: endTime }
-    this.zombieCooldowns = {}; // { type: endTime }
+    this.plantCooldowns = {};
+    this.zombieCooldowns = {};
 
     this.gameLoop = null;
     this.sunLoop = null;
     this.brainLoop = null;
     this.waveLoop = null;
-    this.botTimers = []; // Track bot AI timers for cleanup
+    this.botTimers = [];
   }
 
   restoreFrom(saved) {
@@ -187,7 +183,7 @@ class GameRoom {
     if (teamArray.length >= this.mode) return null;
     const bot = {
       id: 'bot_' + Date.now() + Math.random().toString(36).substr(2, 4),
-      name: ['小明AI', '小红AI', '小刚AI'][Math.floor(Math.random() * 3)],
+      name: ['Ming AI', 'Hong AI', 'Gang AI'][Math.floor(Math.random() * 3)],
       isBot: true,
       socket: null
     };
@@ -204,7 +200,6 @@ class GameRoom {
     this.plantPlayers = this.plantPlayers.filter((p) => p.id !== playerId);
     this.zombiePlayers = this.zombiePlayers.filter((p) => p.id !== playerId);
 
-    // If game was playing and a real player left, pause the game
     if (wasPlaying && !forceLeave) {
       const realPlayers = [...this.plantPlayers, ...this.zombiePlayers].filter((p) => !p.isBot && p.socket?.connected);
       if (
@@ -214,7 +209,7 @@ class GameRoom {
           this.plantPlayers.filter((p) => p.isBot).length -
           this.zombiePlayers.filter((p) => p.isBot).length
       ) {
-        this.pauseGame('玩家离开');
+        this.pauseGame('A player left.');
       }
     }
   }
@@ -278,7 +273,6 @@ class GameRoom {
     this.sunLoop = null;
     this.brainLoop = null;
     this.waveLoop = null;
-    // Clear all bot AI timers
     if (this.botTimers) {
       this.botTimers.forEach((t) => clearInterval(t));
       this.botTimers = [];
@@ -290,14 +284,14 @@ class GameRoom {
     this.state = 'paused';
     this.stopLoops();
     this.broadcast('gamePaused', { reason });
-    this.broadcast('chat', { sender: '系统', message: `游戏暂停: ${reason}`, time: Date.now() });
+    this.broadcast('chat', { sender: 'System', message: `Game paused. ${reason}`, time: Date.now() });
   }
 
   resumeGame() {
     if (this.state !== 'paused') return;
     this.state = 'playing';
     this.broadcast('gameResumed', {});
-    this.broadcast('chat', { sender: '系统', message: '游戏继续!', time: Date.now() });
+    this.broadcast('chat', { sender: 'System', message: 'Game resumed!', time: Date.now() });
     this.startLoops();
   }
 
@@ -309,7 +303,6 @@ class GameRoom {
     this.brainLoop = setInterval(() => {
       if (this.state === 'playing') this.broadcastTo('zombies', 'skyBrain', { x: Math.random() * 700 + 80, y: 40 });
     }, 10000);
-    // Auto wave loop - free waves every 45 seconds (zombies can also buy extra waves)
     this.waveLoop = setInterval(() => {
       if (this.state === 'playing') this.autoWave();
     }, 45000);
@@ -320,23 +313,19 @@ class GameRoom {
     this.waveNumber = 0;
     this.broadcast('gameStart', { playerList: this.getPlayerList(), mode: this.mode, maxWaves: this.maxWaves, ...this.getGameState() });
     this.startLoops();
-    // First auto wave after 15 seconds
     setTimeout(() => {
       if (this.state === 'playing') this.autoWave();
     }, 15000);
     this.startBotAI();
   }
 
-  // Free auto wave - scales with wave number
   autoWave() {
     if (this.waveNumber >= this.maxWaves) {
-      // Don't end game here - wait for all zombies to be killed
       return;
     }
 
     this.waveNumber++;
     const isFinalWave = this.waveNumber === this.maxWaves;
-    // Wave N = N zombies (wave 1 = 1, wave 2 = 2, wave 10 = 10, max 15)
     const baseCount = Math.min(this.waveNumber, 15);
     this.broadcast('waveStart', { waveNumber: this.waveNumber, maxWaves: this.maxWaves, zombieCount: baseCount, auto: true, isFinalWave });
 
@@ -345,18 +334,16 @@ class GameRoom {
         if (this.state !== 'playing') return;
         const row = Math.floor(Math.random() * GRID_ROWS);
         let types;
-        // Difficulty progression
         if (this.waveNumber <= 3) types = ['normal', 'normal', 'cone'];
         else if (this.waveNumber <= 6) types = ['normal', 'cone', 'cone', 'bucket'];
         else if (this.waveNumber <= 9) types = ['cone', 'bucket', 'bucket', 'flag'];
         else if (this.waveNumber <= 12) types = ['cone', 'bucket', 'bucket', 'football', 'polevaulter'];
         else types = ['bucket', 'bucket', 'football', 'football', 'polevaulter'];
-        this.spawnZombie(types[Math.floor(Math.random() * types.length)], row, '🌊自动');
-      }, i * 600); // Faster spawning
+        this.spawnZombie(types[Math.floor(Math.random() * types.length)], row, '🌊Auto');
+      }, i * 600);
     }
   }
 
-  // Wave costs 300 brains to summon
   buyWave(byName) {
     if (this.state !== 'playing') return false;
     if (this.brainCount < 300) return false;
@@ -424,7 +411,6 @@ class GameRoom {
             };
             this.projectiles.push(pea);
             this.broadcast('shoot', { id: pea.id, x: pea.x, y: pea.y, row: pea.row, type: peaType });
-            // Repeater shoots second pea
             if (plant.type === 'repeater') {
               setTimeout(() => {
                 if (this.state !== 'playing' || plant.hp <= 0) return;
@@ -458,7 +444,6 @@ class GameRoom {
         }
       }
 
-      // Torchwood doesn't need update logic - it works passively when peas pass through
       if (plant.type === 'potatomine' && plant.armed) {
         const nearby = this.zombies.find((z) => z.row === plant.row && Math.abs(z.x - plant.col * CELL_SIZE) < 80 && z.hp > 0);
         if (nearby) {
@@ -475,7 +460,6 @@ class GameRoom {
     this.zombies.forEach((zombie) => {
       if (zombie.hp <= 0) return;
 
-      // 检查减速效果是否过期
       if (zombie.slowed && zombie.slowedUntil && Date.now() > zombie.slowedUntil) {
         zombie.slowed = false;
         zombie.speed = zombie.originalSpeed || zombie.speed * 2;
@@ -484,7 +468,6 @@ class GameRoom {
 
       if (zombie.type === 'brain') {
         zombie.brainTimer = (zombie.brainTimer || 0) + 16;
-        // Brain production speeds up with wave: wave 1 = 6s, wave 10 = 3s, wave 15 = 2s
         const brainInterval = Math.max(2000, 6000 - this.waveNumber * 300);
         if (zombie.brainTimer >= brainInterval) {
           zombie.brainTimer = 0;
@@ -496,15 +479,12 @@ class GameRoom {
         (p) => p.row === zombie.row && p.hp > 0 && p.col * CELL_SIZE + 70 > zombie.x && p.col * CELL_SIZE < zombie.x + 40
       );
 
-      // Pole vaulter jump logic
       if (zombie.type === 'polevaulter' && zombie.canJump && targetPlant) {
-        // Check if blocked by tallnut
         if (targetPlant.type === 'tallnut') {
-          zombie.canJump = false; // Lost pole, can't jump anymore
-        } else {
-          // Jump over the plant
           zombie.canJump = false;
-          zombie.x = targetPlant.col * CELL_SIZE - 50; // Land behind the plant
+        } else {
+          zombie.canJump = false;
+          zombie.x = targetPlant.col * CELL_SIZE - 50;
           this.broadcast('zombieJump', { id: zombie.id, fromX: zombie.x + CELL_SIZE, toX: zombie.x });
         }
       }
@@ -525,41 +505,32 @@ class GameRoom {
       }
     });
 
-    // Check for zombies reaching home or triggering lawnmowers
     this.zombies.forEach((z) => {
-      // Trigger Lawnmower
-      // Relaxed condition: check if x < 20 (was 10) to catch them earlier
       if (z.hp > 0 && z.x < 20 && this.lawnmowers[z.row] === true) {
         console.log(`[Lawnmower] Triggered at row ${z.row} by zombie ${z.id} at x=${z.x}`);
-        this.lawnmowers[z.row] = null; // Consume static mower
-        this.activeLawnmowers.push({ row: z.row, x: -40 }); // Spawn active mower
+        this.lawnmowers[z.row] = null;
+        this.activeLawnmowers.push({ row: z.row, x: -40 });
         this.broadcast('lawnmowerActive', { row: z.row });
       } else if (z.hp > 0 && z.x < -40) {
-        // Game Over logic (zombie entered house)
-        // ... (existing game over check if any)
       }
     });
 
-    // Update active lawnmowers
     for (let i = this.activeLawnmowers.length - 1; i >= 0; i--) {
       const mower = this.activeLawnmowers[i];
-      mower.x += 5; // Move speed
+      mower.x += 5;
 
-      // Collision with zombies
       this.zombies.forEach((z) => {
         if (z.hp > 0 && z.row === mower.row && Math.abs(z.x - mower.x) < 50) {
           z.hp = 0;
-          this.broadcast('zombieDie', { id: z.id }); // Should probably broadcast specific "crushed" effect if desired
+          this.broadcast('zombieDie', { id: z.id });
         }
       });
 
-      // Move off screen
       if (mower.x > 1000) {
         this.activeLawnmowers.splice(i, 1);
       }
     }
 
-    // Check Game Over (if zombie passed defense and no mower)
     const survivors = this.zombies.filter((z) => z.x < -50 && z.hp > 0);
     if (survivors.length > 0) {
       this.endGame('zombies');
@@ -569,7 +540,6 @@ class GameRoom {
       const pea = this.projectiles[i];
       pea.x += 10;
 
-      // Check if pea passes through torchwood - becomes fireball with 2x damage
       if (!pea.fire) {
         const torch = this.plants.find(
           (p) => p.type === 'torchwood' && p.row === pea.row && p.hp > 0 && Math.abs(p.col * CELL_SIZE + 50 - pea.x) < 30
@@ -577,7 +547,7 @@ class GameRoom {
         if (torch) {
           pea.fire = true;
           pea.damage *= 2;
-          pea.slows = false; // Fire melts ice
+          pea.slows = false;
           this.broadcast('peaFire', { peaId: pea.id });
         }
       }
@@ -585,9 +555,8 @@ class GameRoom {
       const hit = this.zombies.find((z) => z.row === pea.row && Math.abs(z.x - pea.x) < 40 && z.hp > 0);
       if (hit) {
         hit.hp -= pea.damage;
-        // 冰豆减速效果：6秒持续时间，持续击中会刷新
         if (pea.slows) {
-          const slowDuration = 6000; // 6秒
+          const slowDuration = 6000;
           if (!hit.slowed) {
             hit.slowed = true;
             hit.originalSpeed = hit.speed;
@@ -614,7 +583,6 @@ class GameRoom {
       this.grid[p.col][p.row] = p;
     });
 
-    // Plant victory: final wave reached and no zombies left
     if (this.waveNumber >= this.maxWaves && this.zombies.length === 0) {
       this.endGame('plants');
       return;
@@ -637,10 +605,8 @@ class GameRoom {
     if (this.state !== 'playing' || col < 0 || col >= GRID_COLS || row < 0 || row >= GRID_ROWS || this.grid[col][row]) return false;
     const stats = PLANT_STATS[type];
     if (!stats || this.sunCount < stats.cost) return false;
-    // Check cooldown
     if (this.plantCooldowns[type] && Date.now() < this.plantCooldowns[type]) return false;
     this.sunCount -= stats.cost;
-    // Set cooldown
     this.plantCooldowns[type] = Date.now() + stats.recharge;
     const plant = { type, col, row, hp: stats.hp, maxHp: stats.hp, armed: false, cooldown: false };
     this.plants.push(plant);
@@ -696,11 +662,9 @@ class GameRoom {
     if (!stats) return false;
     const isAutoWave = byName.startsWith('🌊');
     if (!isAutoWave) {
-      // Check cooldown (skip for auto waves)
       if (this.zombieCooldowns[type] && Date.now() < this.zombieCooldowns[type]) return false;
       if (this.brainCount < stats.cost) return false;
       this.brainCount -= stats.cost;
-      // Set cooldown
       this.zombieCooldowns[type] = Date.now() + stats.recharge;
     }
     const zombie = {
@@ -740,7 +704,6 @@ class GameRoom {
   endGame(winner, extraPlayerName = null, extraPlayerTeam = null) {
     this.state = 'ended';
     this.stopLoops();
-    // Get player names for leaderboard
     let plantNames =
       this.plantPlayers
         .filter((p) => !p.isBot)
@@ -751,7 +714,6 @@ class GameRoom {
         .filter((p) => !p.isBot)
         .map((p) => p.name)
         .join(', ') || '';
-    // Add extra player name (for surrender case where player was already removed)
     if (extraPlayerName && extraPlayerTeam === 'plants') {
       plantNames = plantNames ? `${plantNames}, ${extraPlayerName}` : extraPlayerName;
     } else if (extraPlayerName && extraPlayerTeam === 'zombies') {
@@ -780,12 +742,10 @@ class GameRoom {
     });
   }
 
-  // Smarter AI
   startBotAI() {
     this.plantPlayers
       .filter((p) => p.isBot)
       .forEach((bot) => {
-        // Bot collects sun more often
         const sunTimer = setInterval(() => {
           if (this.state !== 'playing') return;
           this.collectSun(25);
@@ -796,12 +756,10 @@ class GameRoom {
           () => {
             if (this.state !== 'playing') return;
 
-            // Count current plants
             const sunflowers = this.plants.filter((p) => p.type === 'sunflower').length;
             const shooters = this.plants.filter((p) => p.type === 'peashooter' || p.type === 'snowpea').length;
             const wallnuts = this.plants.filter((p) => p.type === 'wallnut').length;
 
-            // Phase 1: Build sunflower economy (first 2 columns, all 5 rows)
             if (sunflowers < 5 && this.sunCount >= 50) {
               for (let row = 0; row < 5; row++) {
                 if (!this.grid[0][row]) {
@@ -811,7 +769,6 @@ class GameRoom {
               }
             }
 
-            // Phase 2: Place shooters in all 5 rows (columns 2-3)
             if (shooters < 10 && this.sunCount >= 100) {
               for (let row = 0; row < 5; row++) {
                 const hasShooter = this.plants.some((p) => p.row === row && (p.type === 'peashooter' || p.type === 'snowpea'));
@@ -827,7 +784,6 @@ class GameRoom {
               }
             }
 
-            // Phase 3: More sunflowers in column 1
             if (sunflowers < 10 && this.sunCount >= 50) {
               for (let row = 0; row < 5; row++) {
                 if (!this.grid[1][row]) {
@@ -837,7 +793,6 @@ class GameRoom {
               }
             }
 
-            // Phase 4: Build defensive wall (column 4-5)
             if (wallnuts < 5 && this.sunCount >= 75) {
               for (let row = 0; row < 5; row++) {
                 const hasWall = this.plants.some((p) => p.row === row && p.type === 'wallnut');
@@ -852,7 +807,6 @@ class GameRoom {
               }
             }
 
-            // Phase 5: Add more shooters behind wall
             if (this.sunCount >= 175) {
               for (let row = 0; row < 5; row++) {
                 const shooterCount = this.plants.filter((p) => p.row === row && (p.type === 'peashooter' || p.type === 'snowpea')).length;
@@ -867,7 +821,6 @@ class GameRoom {
               }
             }
 
-            // Emergency: Place potato mine if zombie very close
             for (let row = 0; row < 5; row++) {
               const closeZombie = this.zombies.find((z) => z.row === row && z.x < 300 && z.hp > 0);
               if (closeZombie && this.sunCount >= 25) {
@@ -888,18 +841,16 @@ class GameRoom {
     this.zombiePlayers
       .filter((p) => p.isBot)
       .forEach((bot) => {
-        // Bot collects brains very frequently
         const brainTimer = setInterval(() => {
           if (this.state !== 'playing') return;
-          this.collectBrain(50); // More brains per collection
-        }, 2000); // Faster collection
+          this.collectBrain(50);
+        }, 2000);
         this.botTimers.push(brainTimer);
 
         const zombieTimer = setInterval(
           () => {
             if (this.state !== 'playing') return;
 
-            // ALWAYS buy wave when have enough brains - TOP priority (needs 800)
             if (this.brainCount >= 800) {
               if (this.waveNumber < this.maxWaves) {
                 this.buyWave(bot.name);
@@ -907,15 +858,13 @@ class GameRoom {
               return;
             }
 
-            // Spawn brain zombie if low on resources - need to build up brains
             if (this.brainCount < 150) {
               if (this.brainCount >= 75) {
                 this.spawnZombie('brain', Math.floor(Math.random() * 5), bot.name);
               }
-              return; // Don't spawn other zombies when saving for wave
+              return;
             }
 
-            // Analyze row defenses for all 5 rows
             const rowData = [];
             for (let row = 0; row < 5; row++) {
               const plants = this.plants.filter((p) => p.row === row);
@@ -925,12 +874,10 @@ class GameRoom {
               rowData.push({ row, plantCount: plants.length, zombieCount: zombies.length, hasWallnut, shooterCount });
             }
 
-            // Sort rows by weakness (fewer plants, fewer zombies already there)
             rowData.sort((a, b) => a.plantCount + a.zombieCount - (b.plantCount + b.zombieCount));
             const targetRow = rowData[0].row;
 
-            // Smart zombie selection based on situation
-            let type = 'cone'; // Default to cone
+            let type = 'cone';
             const target = rowData[0];
 
             if (target.hasWallnut && this.brainCount >= 275) {
@@ -966,13 +913,13 @@ Object.entries(persistedData.roomStates || {}).forEach(([id, saved]) => {
 
 io.on('connection', (socket) => {
   let currentRoom = null,
-    playerName = '玩家',
+    playerName = 'Player',
     currentTeam = null,
     oderId = null;
 
   socket.on('restore', ({ oderId: oid, name }, callback) => {
     oderId = oid;
-    playerName = name || '玩家';
+    playerName = name || 'Player';
     const sess = sessions.get(oid);
     if (sess && sess.roomId) {
       const room = rooms.get(sess.roomId);
@@ -985,7 +932,6 @@ io.on('connection', (socket) => {
           currentRoom = room;
           currentTeam = room.plantPlayers.includes(player) ? 'plants' : 'zombies';
 
-          // Resume if was paused and now have players
           if (room.state === 'paused') {
             const realPlayers = [...room.plantPlayers, ...room.zombiePlayers].filter((p) => !p.isBot && p.socket?.connected);
             if (realPlayers.length > 0) room.resumeGame();
@@ -1011,7 +957,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('setName', (name) => {
-    playerName = name || '玩家';
+    playerName = name || 'Player';
     if (currentRoom) {
       const player = currentRoom.findPlayerByOderId(oderId);
       if (player) player.name = playerName;
@@ -1034,7 +980,6 @@ io.on('connection', (socket) => {
     rooms.set(roomId, room);
     callback({ success: true, roomId, mode, maxWaves: room.maxWaves });
     
-    // 广播房间列表更新给所有用户
     const list = [];
     rooms.forEach((r) => {
       if (r.state === 'waiting' || r.state === 'paused') list.push(r.getInfo());
@@ -1044,7 +989,7 @@ io.on('connection', (socket) => {
 
   socket.on('getRoomInfo', ({ roomId }, callback) => {
     const room = rooms.get(roomId);
-    if (!room) return callback({ success: false, error: '房间不存在或已解散' });
+    if (!room) return callback({ success: false, error: 'This room no longer exists.' });
     callback({
       success: true,
       info: room.getInfo()
@@ -1053,16 +998,15 @@ io.on('connection', (socket) => {
 
   socket.on('joinRoom', ({ roomId, team }, callback) => {
     const room = rooms.get(roomId);
-    if (!room) return callback({ success: false, error: '房间不存在或已解散' });
+    if (!room) return callback({ success: false, error: 'This room no longer exists.' });
     
-    // Check if player is already in the room
     if (room.findPlayerByOderId(oderId)) {
-      return callback({ success: false, error: '你已在房间中，请勿重复加入' });
+      return callback({ success: false, error: 'You are already in this room.' });
     }
 
-    if (room.state !== 'waiting' && room.state !== 'paused') return callback({ success: false, error: '无法加入' });
+    if (room.state !== 'waiting' && room.state !== 'paused') return callback({ success: false, error: 'This room is closed to new players.' });
     const player = room.addPlayer(socket.id, socket, team, playerName, oderId);
-    if (!player) return callback({ success: false, error: '队伍已满' });
+    if (!player) return callback({ success: false, error: 'This team is full.' });
     currentRoom = room;
     currentTeam = team;
     sessions.set(oderId, { roomId, team, name: playerName });
@@ -1085,7 +1029,7 @@ io.on('connection', (socket) => {
   socket.on('addBot', ({ team }, callback) => {
     if (!currentRoom) return callback({ success: false });
     const bot = currentRoom.addBot(team);
-    if (!bot) return callback({ success: false, error: '队伍已满' });
+    if (!bot) return callback({ success: false, error: 'This team is full.' });
     currentRoom.broadcast('playerUpdate', { playerList: currentRoom.getPlayerList(), info: currentRoom.getInfo() });
     callback({ success: true });
     if (currentRoom.isFull() && currentRoom.state === 'waiting') currentRoom.startGame();
@@ -1116,14 +1060,12 @@ io.on('connection', (socket) => {
     if (currentRoom) {
       const room = currentRoom;
       const surrenderingTeam = currentTeam;
-      const surrenderingName = playerName; // Save name before removal
+      const surrenderingName = playerName;
 
-      // Remove player from room's persisted player list
       room.plantPlayers = room.plantPlayers.filter((p) => p.oderId !== oderId);
       room.zombiePlayers = room.zombiePlayers.filter((p) => p.oderId !== oderId);
       room.broadcast('playerUpdate', { playerList: room.getPlayerList(), info: room.getInfo() });
 
-      // Check if surrendering team has no real players left - opponent wins
       if (room.state === 'playing' || room.state === 'paused') {
         const remainingPlants = room.plantPlayers.filter((p) => !p.isBot);
         const remainingZombies = room.zombiePlayers.filter((p) => !p.isBot);
@@ -1133,7 +1075,6 @@ io.on('connection', (socket) => {
         } else if (surrenderingTeam === 'zombies' && remainingZombies.length === 0) {
           room.endGame('plants', surrenderingName, 'zombies');
         } else {
-          // Still have real players, just pause
           const realPlayers = [...room.plantPlayers, ...room.zombiePlayers].filter((p) => !p.isBot);
           if (realPlayers.length === 0) {
             room.stopLoops();
@@ -1158,12 +1099,10 @@ io.on('connection', (socket) => {
       currentRoom.removePlayer(socket.id, true);
       currentRoom.broadcast('playerUpdate', { playerList: currentRoom.getPlayerList(), info: currentRoom.getInfo() });
 
-      // Check if game is playing and leaving team has no real players left
       if (currentRoom.state === 'playing') {
         const remainingPlants = currentRoom.plantPlayers.filter((p) => !p.isBot && p.socket?.connected);
         const remainingZombies = currentRoom.zombiePlayers.filter((p) => !p.isBot && p.socket?.connected);
 
-        // If leaving team has no real players, opponent wins
         if (leavingTeam === 'plants' && remainingPlants.length === 0) {
           currentRoom.endGame('zombies');
         } else if (leavingTeam === 'zombies' && remainingZombies.length === 0) {

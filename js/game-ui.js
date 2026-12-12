@@ -1,9 +1,3 @@
-/**
- * 游戏 UI 渲染模块
- * 处理植物、僵尸、投射物、特效的渲染和更新
- */
-
-// 图标映射
 const plantIcons = {
   sunflower: '🌻',
   peashooter: '🌱',
@@ -28,7 +22,6 @@ const zombieIcons = {
   brain: '🧠'
 };
 
-// 创建血条
 function createHealthBar(x, y) {
   const bar = document.createElement('div');
   bar.className = 'health-bar';
@@ -38,8 +31,6 @@ function createHealthBar(x, y) {
   return bar;
 }
 
-// 卡片冷却效果
-// 卡片冷却效果
 function startCardCooldown(card, durationMs) {
   let overlay = card.querySelector('.cooldown-overlay');
   if (!overlay) {
@@ -50,7 +41,6 @@ function startCardCooldown(card, durationMs) {
     card.appendChild(overlay);
   }
 
-  // Cancel existing animation if any
   if (card._cooldownAnimId) {
     cancelAnimationFrame(card._cooldownAnimId);
   }
@@ -74,7 +64,6 @@ function startCardCooldown(card, durationMs) {
   tick();
 }
 
-// 更新卡片状态（是否可用）
 function updateCardStates() {
   const sun = parseInt($('sun-count').textContent);
   const brain = parseInt($('brain-count').textContent);
@@ -88,7 +77,6 @@ function updateCardStates() {
   });
 }
 
-// 渲染植物
 function renderPlant(gameState, d) {
   const key = `${d.col},${d.row}`;
   if (gameState.plants.has(key)) return;
@@ -104,7 +92,6 @@ function renderPlant(gameState, d) {
   gameState.plants.set(key, { el, hpBar, hp: d.hp, maxHp: d.maxHp || d.hp });
 }
 
-// 更新植物血量
 function updatePlantHp(gameState, col, row, hp) {
   const p = gameState.plants.get(`${col},${row}`);
   if (p) {
@@ -115,7 +102,6 @@ function updatePlantHp(gameState, col, row, hp) {
   }
 }
 
-// 移除植物
 function removePlant(gameState, col, row) {
   const key = `${col},${row}`;
   const p = gameState.plants.get(key);
@@ -126,7 +112,6 @@ function removePlant(gameState, col, row) {
   }
 }
 
-// 渲染僵尸
 function renderZombie(gameState, d) {
   if (gameState.zombies.has(d.id)) return;
   const el = document.createElement('div');
@@ -140,7 +125,6 @@ function renderZombie(gameState, d) {
   gameState.zombies.set(d.id, { el, hpBar, hp: d.hp, maxHp: d.maxHp || d.hp, row: d.row });
 }
 
-// 更新僵尸血量
 function updateZombieHp(gameState, id, hp) {
   const z = gameState.zombies.get(id);
   if (z) {
@@ -151,7 +135,6 @@ function updateZombieHp(gameState, id, hp) {
   }
 }
 
-// 高亮僵尸（受击效果）
 function highlightZombie(gameState, id) {
   const z = gameState.zombies.get(id);
   if (z) {
@@ -160,11 +143,9 @@ function highlightZombie(gameState, id) {
   }
 }
 
-// 移除僵尸
 function removeZombie(gameState, id) {
   const z = gameState.zombies.get(id);
   if (z) {
-    // Clear burn timer if exists
     if (z.burnTimer) {
       clearTimeout(z.burnTimer);
       z.burnTimer = null;
@@ -175,10 +156,8 @@ function removeZombie(gameState, id) {
   }
 }
 
-// 全局动画循环控制
 let animationFrameId = null;
 
-// 停止动画循环
 function stopAnimationLoop() {
   if (animationFrameId) {
     cancelAnimationFrame(animationFrameId);
@@ -186,36 +165,29 @@ function stopAnimationLoop() {
   }
 }
 
-// 初始化动画循环
 function initAnimationLoop(gameState) {
-  stopAnimationLoop(); // 先停止旧的循环
+  stopAnimationLoop();
 
   const loop = () => {
-    // 更新所有投射物位置
     gameState.projectiles.forEach((pea, id) => {
-      // 客户端碰撞检测：检查是否与僵尸碰撞
       let hitZombie = false;
       gameState.zombies.forEach((zombie) => {
-        // 获取僵尸行（从 top 样式计算）
         const zombieTop = parseInt(zombie.el.style.top) || 0;
         const zombieRow = Math.round(zombieTop / 109);
         const zombieX = parseInt(zombie.el.style.left) || 0;
         
-        // 检查是否同一行且距离小于40px
         if (pea.row === zombieRow && Math.abs(zombieX - pea.x) < 40) {
           hitZombie = true;
         }
       });
 
-      // 如果碰到僵尸，停止移动（等待服务器确认后移除）
       if (hitZombie) {
-        return; // 不再移动这个子弹
+        return;
       }
 
       pea.x += 10;
       pea.el.style.left = pea.x + 'px';
 
-      // 客户端自动销毁超出边界的子弹（作为保险）
       if (pea.x > 1050) {
         removeProjectile(gameState, id);
       }
@@ -227,9 +199,7 @@ function initAnimationLoop(gameState) {
   loop();
 }
 
-// 渲染投射物
 function renderProjectile(gameState, d) {
-  // 如果已存在则不重复创建
   if (gameState.projectiles.has(d.id)) return;
 
   const pea = document.createElement('div');
@@ -240,7 +210,6 @@ function renderProjectile(gameState, d) {
   pea.style.top = d.y + 'px';
   $('game-board').appendChild(pea);
 
-  // 存储投射物对象而非仅元素
   gameState.projectiles.set(d.id, {
     id: d.id,
     el: pea,
@@ -250,7 +219,6 @@ function renderProjectile(gameState, d) {
   });
 }
 
-// 移除投射物
 function removeProjectile(gameState, id) {
   const pea = gameState.projectiles.get(id);
   if (pea) {
@@ -259,7 +227,6 @@ function removeProjectile(gameState, id) {
   }
 }
 
-// 创建阳光
 function createSun(socket, x, y) {
   const sun = document.createElement('div');
   sun.className = 'sun-token';
@@ -278,7 +245,6 @@ function createSun(socket, x, y) {
   }, 6500);
 }
 
-// 创建脑子
 function createBrain(socket, x, y) {
   const brain = document.createElement('div');
   brain.className = 'brain-token';
@@ -297,7 +263,6 @@ function createBrain(socket, x, y) {
   }, 6500);
 }
 
-// 创建浮动文字
 function createFloatingText(text, x, y, color) {
   const ft = document.createElement('div');
   ft.className = 'floating-text';
@@ -309,7 +274,6 @@ function createFloatingText(text, x, y, color) {
   setTimeout(() => ft.remove(), 450);
 }
 
-// 创建爆炸效果
 function createExplosion(x, y, emoji) {
   const exp = document.createElement('div');
   exp.className = 'explosion';
@@ -320,16 +284,14 @@ function createExplosion(x, y, emoji) {
   setTimeout(() => exp.remove(), 280);
 }
 
-// 显示波次横幅
-function showWaveBanner(num, count) {
+function showWaveBanner(label, count) {
   const banner = document.createElement('div');
   banner.className = 'wave-banner';
-  banner.innerHTML = `🌊 第${num}波 <span style="font-size:13px;opacity:0.8;">(${count}只)</span>`;
+  banner.innerHTML = `🌊 ${label} <span style="font-size:13px;opacity:0.8;">(Zombies: ${count})</span>`;
   $('game-board').appendChild(banner);
   setTimeout(() => banner.remove(), 1500);
 }
 
-// 导出到全局
 window.GameUI = {
   plantIcons,
   zombieIcons,
