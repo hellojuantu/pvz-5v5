@@ -1,21 +1,12 @@
-/**
- * 移动端支持模块
- * 处理触摸事件、屏幕缩放和方向检测
- */
-
-// 游戏原始尺寸
 const GAME_WIDTH = 990;
 const GAME_HEIGHT = 610;
 
-// 当前缩放比例（供触摸事件使用）
 let currentGameScale = 1;
 
-// 检测设备类型
 const isMobileDevice = () => /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const isLandscape = () => window.innerWidth > window.innerHeight;
 
-// 获取触摸/鼠标坐标的统一函数
 function getEventCoordinates(e) {
   const touch = e.touches?.[0] || e.changedTouches?.[0];
   return {
@@ -24,19 +15,15 @@ function getEventCoordinates(e) {
   };
 }
 
-// 获取游戏区域的缩放比例
 function getGameScale() {
   return currentGameScale;
 }
 
-// 获取顶栏高度（游戏内部使用，根据缩放后高度确定）
 function getTopBarHeight() {
-  // 移动端横屏时顶栏固定 50px
   if (window.innerHeight <= 500 && isLandscape()) return 50;
   return 65;
 }
 
-// 动态调整游戏容器大小 - 完美适配屏幕
 function resizeGame() {
   const container = document.getElementById('game-container');
   const wrapper = document.getElementById('main-wrapper');
@@ -45,16 +32,13 @@ function resizeGame() {
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
 
-  // 仅在横屏模式进行缩放
   if (viewportWidth > viewportHeight) {
-    // 计算最佳缩放比例（保持宽高比，完全填满屏幕）
     const scaleX = viewportWidth / GAME_WIDTH;
     const scaleY = viewportHeight / GAME_HEIGHT;
     const scale = Math.min(scaleX, scaleY);
 
     currentGameScale = scale;
 
-    // 隐藏 main-wrapper 的默认布局
     if (wrapper) {
       wrapper.style.position = 'fixed';
       wrapper.style.inset = '0';
@@ -62,7 +46,6 @@ function resizeGame() {
       wrapper.style.overflow = 'hidden';
     }
 
-    // 使用固定定位和 transform 实现完美居中
     container.style.position = 'fixed';
     container.style.left = '50%';
     container.style.top = '50%';
@@ -72,7 +55,6 @@ function resizeGame() {
     container.style.height = GAME_HEIGHT + 'px';
     container.style.margin = '0';
   } else {
-    // 竖屏时重置样式（由 CSS 媒体查询处理显示横屏提示）
     currentGameScale = 1;
     if (wrapper) {
       wrapper.style.position = '';
@@ -90,19 +72,16 @@ function resizeGame() {
   }
 }
 
-// 尝试锁定屏幕方向为横屏
 async function tryLockOrientation() {
   try {
     if (screen.orientation && screen.orientation.lock) {
       await screen.orientation.lock('landscape');
     }
   } catch (e) {
-    // 部分设备不支持，静默失败
-    console.log('屏幕方向锁定不支持');
+    console.log('Screen orientation lock is unavailable.');
   }
 }
 
-// 全屏切换
 function toggleFullscreen() {
   const elem = document.documentElement;
   if (!document.fullscreenElement && !document.webkitFullscreenElement) {
@@ -114,7 +93,7 @@ function toggleFullscreen() {
           tryLockOrientation();
           setTimeout(resizeGame, 100);
         })
-        .catch((err) => console.log('全屏失败:', err));
+        .catch((err) => console.log('Could not enter full screen:', err));
     }
   } else {
     const exit = document.exitFullscreen || document.webkitExitFullscreen;
@@ -122,7 +101,6 @@ function toggleFullscreen() {
   }
 }
 
-// 移动端面板处理
 function setupMobilePanel(socket) {
   const panelBtn = document.getElementById('mobile-panel-btn');
   const panel = document.getElementById('mobile-panel');
@@ -150,7 +128,6 @@ function setupMobilePanel(socket) {
   }
 }
 
-// 同步日志和聊天到移动端面板
 function syncToMobilePanel(type) {
   const mobileEl = document.getElementById(type === 'log' ? 'action-log-mobile' : 'chat-messages-mobile');
   const desktopEl = document.getElementById(type === 'log' ? 'action-log' : 'chat-messages');
@@ -159,7 +136,6 @@ function syncToMobilePanel(type) {
   }
 }
 
-// 防抖函数
 function debounce(fn, delay) {
   let timer;
   return function (...args) {
@@ -168,18 +144,15 @@ function debounce(fn, delay) {
   };
 }
 
-// 初始化移动端支持
 function initMobileSupport(socket) {
   setupMobilePanel(socket);
 
-  // 监听窗口大小变化和方向变化
   const debouncedResize = debounce(resizeGame, 100);
   window.addEventListener('resize', debouncedResize);
   window.addEventListener('orientationchange', () => {
     setTimeout(resizeGame, 200);
   });
 
-  // 监听全屏状态变化
   document.addEventListener('fullscreenchange', () => {
     setTimeout(resizeGame, 100);
   });
@@ -187,11 +160,9 @@ function initMobileSupport(socket) {
     setTimeout(resizeGame, 100);
   });
 
-  // 初始调用一次
   resizeGame();
 }
 
-// 导出到全局
 window.GameMobile = {
   GAME_WIDTH,
   GAME_HEIGHT,

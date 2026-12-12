@@ -1,6 +1,5 @@
 const fs = require('fs');
 
-// 获取环境变量中的 BACKEND_URL，如果未设置则为空字符串 (本地开发通常不需要)
 const backendUrl = process.env.BACKEND_URL || '';
 
 const content = `window.BACKEND_URL = "${backendUrl}";`;

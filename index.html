@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -10,7 +10,7 @@
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌻</text></svg>"
     />
-    <title>植物大战僵尸 - 联机对战</title>
+    <title>Plants vs. Zombies - 5v5 Multiplayer</title>
     <link rel="stylesheet" href="./css/style.css" />
   </head>
   <body>
@@ -18,25 +18,24 @@
       id="loading-overlay"
       style="position: fixed; inset: 0; background: #111; z-index: 9999; display: flex; justify-content: center; align-items: center; font-size: 24px"
     >
-      🌻 加载中...
+      🌻 Loading...
     </div>
 
-    <div class="reconnecting-overlay" id="reconnecting">🔄 重连中...</div>
+    <div class="reconnecting-overlay" id="reconnecting">🔄 Reconnecting...</div>
 
-    <!-- 横屏提示覆盖层 -->
     <div class="orientation-overlay" id="orientation-overlay">
       <div class="rotate-icon">📱</div>
-      <div class="rotate-text">请旋转手机至横屏模式</div>
-      <div class="rotate-hint">为获得最佳游戏体验，请将手机横过来</div>
+      <div class="rotate-text">Rotate your phone</div>
+      <div class="rotate-hint">Play in landscape mode for the best view.</div>
     </div>
 
     <div id="welcome-screen" class="welcome-screen" style="display: none">
       <div class="welcome-content">
-        <div class="welcome-title">🌻 植物大战僵尸 🧟</div>
-        <div class="welcome-subtitle">5v5 联机对战</div>
-        <input type="text" id="name-input" class="name-input-large" placeholder="取个名字" maxlength="10" />
+        <div class="welcome-title">🌻 Plants vs. Zombies 🧟</div>
+        <div class="welcome-subtitle">5v5 Multiplayer</div>
+        <input type="text" id="name-input" class="name-input-large" placeholder="Choose a name" maxlength="10" />
         <br />
-        <button id="enter-btn" class="enter-btn">进入大厅</button>
+        <button id="enter-btn" class="enter-btn">Enter lobby</button>
       </div>
     </div>
 
@@ -44,12 +43,12 @@
       <div class="lobby-header">
         <div class="lobby-title">
           <span class="logo-emoji">🎮</span>
-          <span class="logo-text">对战大厅</span>
+          <span class="logo-text">Lobby</span>
         </div>
         <div style="display: flex; align-items: center; gap: 15px">
           <div class="user-badge" style="cursor: pointer" onclick="editName()">
             ✏️
-            <span id="display-name">玩家</span>
+            <span id="display-name">Player</span>
           </div>
           <a href="https://github.com/hellojuantu/pvz-5v5" target="_blank" class="github-link" title="GitHub">
             <svg viewBox="0 0 16 16" width="32" height="32" fill="currentColor">
@@ -61,12 +60,10 @@
         </div>
       </div>
 
-      <!-- Refactored Flattened Grid Structure -->
       <div class="lobby-grid">
         <div class="lobby-left-column">
-          <!-- Create Room Section -->
           <div class="section lobby-item-create" id="create-section">
-            <div class="section-title">➕ 创建房间</div>
+            <div class="section-title">➕ Create a room</div>
             <div class="create-container">
               <div class="mode-grid">
                 <button class="mode-btn" data-mode="1">1v1</button>
@@ -76,57 +73,54 @@
                 <button class="mode-btn" data-mode="5">5v5</button>
               </div>
               <div style="margin: 10px 0; font-size: 14px; color: rgba(255, 255, 255, 0.7); text-align: left">
-                最大波数:
+                Wave limit
                 <select
                   id="max-waves"
                   style="background: rgba(0, 0, 0, 0.5); color: white; border: 1px solid rgba(255, 255, 255, 0.2); padding: 4px; border-radius: 4px"
                 >
-                  <option value="10">10波</option>
-                  <option value="15" selected>15波</option>
-                  <option value="20">20波</option>
-                  <option value="30">30波</option>
+                  <option value="10">10 waves</option>
+                  <option value="15" selected>15 waves</option>
+                  <option value="20">20 waves</option>
+                  <option value="30">30 waves</option>
                 </select>
               </div>
-              <button id="create-btn" class="create-btn">立即创建</button>
+              <button id="create-btn" class="create-btn">Create room</button>
             </div>
           </div>
 
-          <!-- Waiting Room Section (Initially Hidden) -->
           <div id="waiting-room" class="waiting-room section lobby-item-wait">
-            <div class="waiting-title">⏳ 房间准备中...</div>
+            <div class="waiting-title">⏳ Waiting for players...</div>
             <div class="waiting-slots">
               <div class="slot-column">
                 <div class="slot-header plants">
-                  <span>🌻 植物队</span>
-                  <button class="add-bot-btn" id="add-plant-bot">🤖 添加AI</button>
+                  <span>🌻 Plants</span>
+                  <button class="add-bot-btn" id="add-plant-bot">🤖 Add bot</button>
                 </div>
                 <div id="plant-slots"></div>
               </div>
               <div class="slot-column">
                 <div class="slot-header zombies">
-                  <span>🧟 僵尸队</span>
-                  <button class="add-bot-btn" id="add-zombie-bot">🤖 添加AI</button>
+                  <span>🧟 Zombies</span>
+                  <button class="add-bot-btn" id="add-zombie-bot">🤖 Add bot</button>
                 </div>
                 <div id="zombie-slots"></div>
               </div>
             </div>
-            <button id="leave-btn" class="leave-btn">退出房间</button>
+            <button id="leave-btn" class="leave-btn">Leave room</button>
           </div>
 
-          <!-- Leaderboard Section -->
           <div class="section leaderboard lobby-item-leaderboard">
-            <div class="section-title">🏆 今日战绩</div>
+            <div class="section-title">🏆 Recent results</div>
             <div id="leaderboard-list" class="leaderboard-list">
-              <div class="no-rooms">暂无记录</div>
+              <div class="no-rooms">No results yet</div>
             </div>
           </div>
         </div>
 
-        <!-- Room List Section -->
         <div class="section room-section lobby-item-rooms">
           <div class="section-title">
-            <span>📋 房间列表</span>
-            <span id="refresh-btn" class="refresh-btn" title="刷新">
+            <span>📋 Rooms</span>
+            <span id="refresh-btn" class="refresh-btn" title="Refresh">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
                 <path
                   d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
@@ -135,7 +129,7 @@
             </span>
           </div>
           <div id="room-list" class="room-list">
-            <div class="no-rooms">正在搜索房间...</div>
+            <div class="no-rooms">Looking for rooms...</div>
           </div>
         </div>
       </div>
@@ -143,20 +137,20 @@
 
     <div id="team-modal" class="modal-overlay">
       <div class="modal-box">
-        <div class="modal-title">选择阵营</div>
+        <div class="modal-title">Choose a team</div>
         <div class="team-grid">
           <div class="team-card plants" id="select-plants">
             <span class="icon">🌻</span>
-            <span class="label">植物</span>
+            <span class="label">Plants</span>
             <span class="count" id="modal-plants-count">0/2</span>
           </div>
           <div class="team-card zombies" id="select-zombies">
             <span class="icon">🧟</span>
-            <span class="label">僵尸</span>
+            <span class="label">Zombies</span>
             <span class="count" id="modal-zombies-count">0/2</span>
           </div>
         </div>
-        <button class="modal-close" id="modal-close">取消</button>
+        <button class="modal-close" id="modal-close">Cancel</button>
       </div>
     </div>
 
@@ -173,41 +167,41 @@
             <span class="resource-count" id="brain-count">500</span>
           </div>
           <div id="wave-display">
-            波
+            Wave
             <span class="wave-num" id="wave-num">1</span>
             /
             <span id="max-waves-display">15</span>
           </div>
           <div id="player-info">
             <span class="team-icon" id="my-team-icon">🌻</span>
-            <span class="name" id="my-name-display">玩家</span>
+            <span class="name" id="my-name-display">Player</span>
           </div>
           <div id="entity-menu"></div>
         </div>
         <div id="game-board"></div>
         <div class="row-selector" id="row-selector"></div>
         <div class="pause-overlay" id="pause-overlay">
-          <div class="pause-title">⏸️ 游戏暂停</div>
-          <div class="pause-text">等待玩家重连...</div>
+          <div class="pause-title">⏸️ Game paused</div>
+          <div class="pause-text">Waiting for players to reconnect...</div>
         </div>
-        <button class="exit-btn" id="exit-game-btn">🏳️ 投降</button>
+        <button class="exit-btn" id="exit-game-btn">🏳️ Surrender</button>
       </div>
       <div id="side-panel">
         <div class="side-box">
           <div class="side-box-header" onclick="toggleBox('log')">
-            <span>📜 日志</span>
+            <span>📜 Match log</span>
             <span id="log-toggle">−</span>
           </div>
           <div class="side-box-content" id="action-log"></div>
         </div>
         <div class="side-box">
           <div class="side-box-header" onclick="toggleBox('chat')">
-            <span>💬 聊天</span>
+            <span>💬 Chat</span>
             <span id="chat-toggle">−</span>
           </div>
           <div class="side-box-content" id="chat-messages"></div>
           <div style="padding: 3px">
-            <input type="text" id="chat-input" placeholder="Enter发送" maxlength="80" />
+            <input type="text" id="chat-input" placeholder="Press Enter to send" maxlength="80" />
           </div>
         </div>
       </div>
@@ -215,9 +209,9 @@
 
     <div id="game-end-modal" class="game-end-modal">
       <div class="game-end-content">
-        <div class="game-end-title">游戏结束</div>
-        <div class="game-end-winner" id="winner-text">植物获胜!</div>
-        <button class="restart-btn" id="restart-game-btn">返回大厅</button>
+        <div class="game-end-title">Game over</div>
+        <div class="game-end-winner" id="winner-text">Plants win!</div>
+        <button class="restart-btn" id="restart-game-btn">Back to lobby</button>
       </div>
     </div>
 
